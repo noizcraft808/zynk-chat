@@ -1,0 +1,30 @@
+{
+  "expo": {
+    "name": "Zynk Chat",
+    "slug": "zynk-chat",
+    "version": "1.3.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "dark",
+    "web": {
+      "bundler": "metro"
+    },
+    "android": {
+      "package": "com.zynkchat.app",
+      "permissions": [
+        "RECORD_AUDIO",
+        "MODIFY_AUDIO_SETTINGS",
+        "INTERNET"
+      ],
+      "adaptiveIcon": {
+        "backgroundColor": "#0B0C10"
+      }
+    },
+    "ios": {
+      "bundleIdentifier": "com.zynkchat.app",
+      "supportsTablet": false,
+      "infoPlist": {
+        "NSMicrophoneUsageDescription": "Zynk Chat odalarında ve bire bir sesli aramalarda konuşabilmeniz için mikrofon izni gereklidir."
+      }
+    }
+  }
+}
