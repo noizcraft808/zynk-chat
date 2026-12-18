@@ -3,6 +3,10 @@ name: Build Zynk Chat Android APK
 on:
   workflow_dispatch:
 
+concurrency:
+  group: build-zynk-chat-apk
+  cancel-in-progress: true
+
 env:
   ANDROID_HOME: /usr/local/lib/android/sdk
   ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
@@ -33,16 +37,27 @@ jobs:
           echo "$ANDROID_HOME/platform-tools" >> $GITHUB_PATH
 
       - name: Install dependencies
-        run: npm install
+        run: npm ci --no-audit --no-fund || npm install
 
       - name: Generate Android native project (Expo Prebuild)
-        run: npx expo prebuild --platform android --non-interactive
+        run: npx expo prebuild --platform android --non-interactive --clean
+
+      - name: Fix duplicate classes in gradle
+        run: |
+          GRADLE_PROPS="android/gradle.properties"
+          if [ -f "$GRADLE_PROPS" ]; then
+            echo "org.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g" >> "$GRADLE_PROPS"
+          fi
+          APP_GRADLE="android/app/build.gradle"
+          if [ -f "$APP_GRADLE" ] && ! grep -q "packagingOptions" "$APP_GRADLE"; then
+            python3 -c 'import pathlib; p=pathlib.Path("android/app/build.gradle"); s=p.read_text(); s=s.replace("android {","android {\n    packagingOptions { pickFirst "lib/x86/libc++_shared.so"; pickFirst "lib/x86_64/libc++_shared.so"; pickFirst "lib/armeabi-v7a/libc++_shared.so"; pickFirst "lib/arm64-v8a/libc++_shared.so"; }",1); p.write_text(s)'
+          fi
 
       - name: Build Debug APK
         run: |
           cd android
           chmod +x gradlew
-          ./gradlew assembleDebug
+          ./gradlew assembleDebug --no-daemon
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
