@@ -37,23 +37,35 @@ jobs:
           echo "$ANDROID_HOME/platform-tools" >> $GITHUB_PATH
 
       - name: Install dependencies
-        run: npm ci --no-audit --no-fund || npm install
+        run: npm install --no-audit --no-fund
+
+      - name: Align Expo packages
+        run: npx expo install --fix --non-interactive || true
 
       - name: Generate Android native project (Expo Prebuild)
         run: npx expo prebuild --platform android --non-interactive --clean
 
-      - name: Fix Compose Kotlin compatibility & Gradle memory
+      - name: Ensure Kotlin & Gradle JVM settings
         run: |
-          GRADLE_PROPS="android/gradle.properties"
-          touch "$GRADLE_PROPS"
-          grep -q "org.gradle.jvmargs=" "$GRADLE_PROPS" || echo "org.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g" >> "$GRADLE_PROPS"
-          grep -q "suppressKotlinVersionCompatibilityCheck=" "$GRADLE_PROPS" || echo "suppressKotlinVersionCompatibilityCheck=1.9.24" >> "$GRADLE_PROPS"
+          python3 - <<'PY'
+          from pathlib import Path
+          props = Path("android/gradle.properties")
+          lines = props.read_text(encoding="utf-8").splitlines() if props.exists() else []
+          kv = {}
+          for line in lines:
+              if "=" in line and not line.strip().startswith("#"):
+                  k, v = line.split("=", 1)
+                  kv[k.strip()] = v.strip()
+          kv["org.gradle.jvmargs"] = "-Xmx4g -XX:MaxMetaspaceSize=1g"
+          kv["kotlin.code.style"] = "official"
+          props.write_text("\n".join(f"{k}={v}" for k, v in kv.items()) + "\n", encoding="utf-8")
+          PY
 
       - name: Build Debug APK
         run: |
           cd android
           chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon
+          ./gradlew :app:assembleDebug --no-daemon --stacktrace
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
